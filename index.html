@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prompt Library (Investigación)</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- LZ-string para comprimir biblioteca en URL (compartir) -->
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.4.4/libs/lz-string.min.js"></script>
+</head>
+
+<body class="bg-slate-50 text-slate-900">
+  <div class="max-w-6xl mx-auto p-4 md:p-8">
+    <header class="flex flex-col gap-3 md:gap-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">Prompt Library</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            Biblioteca compartible de prompts para investigación. Copia/pega en un clic.
+          </p>
+          <div id="modeBadge" class="mt-2 inline-flex items-center gap-2 text-xs px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700">
+            <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+            <span>Modo: —</span>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="btnNew" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm hover:bg-slate-800">
+            + Nuevo prompt
+          </button>
+          <button id="btnShare" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100">
+            Compartir
+          </button>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+        <strong>Nota ética / protección de datos:</strong> No pegues datos personales, historias clínicas ni información identificable.
+        Usa texto anonimizado o datos sintéticos cuando proceda.
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="md:col-span-6">
+          <label class="text-xs text-slate-600">Buscar</label>
+          <input id="q" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                 placeholder="Buscar por título, tags, disciplina, fase..." />
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Disciplina</label>
+          <select id="filterDiscipline" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"></select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Fase</label>
+          <select id="filterStage" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"></select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Idioma</label>
+          <select id="filterLang" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"></select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 items-center">
+        <button id="btnImport" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100">
+          Importar JSON
+        </button>
+        <button id="btnExport" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100">
+          Exportar JSON
+        </button>
+        <button id="btnReset" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100">
+          Reset local
+        </button>
+        <button id="btnReloadSrc" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100 hidden">
+          Recargar desde src
+        </button>
+
+        <span id="status" class="text-sm text-slate-600 ml-auto"></span>
+        <input id="fileInput" type="file" accept="application/json" class="hidden" />
+      </div>
+    </header>
+
+    <main class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <section class="lg:col-span-5">
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="p-3 border-b border-slate-200 flex items-center justify-between">
+            <div class="text-sm font-medium">Prompts</div>
+            <div class="text-xs text-slate-600" id="count"></div>
+          </div>
+          <div id="list" class="divide-y divide-slate-100 max-h-[70vh] overflow-auto"></div>
+        </div>
+      </section>
+
+      <section class="lg:col-span-7">
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+          <div class="p-3 border-b border-slate-200 flex items-center gap-2">
+            <div class="text-sm font-medium">Detalle</div>
+            <div class="ml-auto flex gap-2">
+              <button id="btnFillVars" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100" disabled>
+                Rellenar variables
+              </button>
+              <button id="btnCopy" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm hover:bg-slate-800" disabled>
+                Copiar
+              </button>
+              <button id="btnCopyMeta" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100" disabled>
+                Copiar + metadatos
+              </button>
+              <button id="btnEdit" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100" disabled>
+                Editar
+              </button>
+              <button id="btnDelete" class="px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-sm hover:bg-rose-50" disabled>
+                Borrar
+              </button>
+            </div>
+          </div>
+
+          <div id="detail" class="p-4">
+            <p class="text-slate-600 text-sm">Selecciona un prompt en la lista para verlo aquí.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal editor -->
+  <div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="p-3 border-b border-slate-200 flex items-center justify-between">
+        <div class="text-sm font-medium" id="modalTitle">Nuevo prompt</div>
+        <button id="btnClose" class="p-2 rounded-xl hover:bg-slate-100" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Título</label>
+          <input id="fTitle" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-600">Disciplina (coma-separada)</label>
+          <input id="fDiscipline" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white" placeholder="Logopedia, Educación" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-600">Fase (workflow)</label>
+          <input id="fStage" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white" placeholder="Revisión de literatura" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-600">Idioma</label>
+          <select id="fLang" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white">
+            <option value="es">es</option>
+            <option value="en">en</option>
+            <option value="pt">pt</option>
+            <option value="fr">fr</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-slate-600">Tags (coma-separada)</label>
+          <input id="fTags" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white" placeholder="extracción, comparación" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Prompt</label>
+          <textarea id="fPrompt" rows="10" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono text-sm"></textarea>
+          <div class="mt-2 text-xs text-slate-600" id="varsDetected"></div>
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs text-slate-600">Notas / verificación (opcional)</label>
+          <textarea id="fNotes" rows="3" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"></textarea>
+        </div>
+      </div>
+      <div class="p-3 border-t border-slate-200 flex items-center gap-2 justify-end">
+        <button id="btnCancel" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm hover:bg-slate-100">
+          Cancelar
+        </button>
+        <button id="btnSave" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm hover:bg-slate-800">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal variables -->
+  <div id="varsModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4">
+    <div class="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <div class="p-3 border-b border-slate-200 flex items-center justify-between">
+        <div class="text-sm font-medium">Rellenar variables</div>
+        <button id="btnVarsClose" class="p-2 rounded-xl hover:bg-slate-100" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4">
+        <p class="text-sm text-slate-600 mb-3">
+          Rellena las variables del prompt (p. ej., <code class="px-1 rounded bg-slate-100">{DISCIPLINA}</code>) y copia el prompt resultante.
+        </p>
+        <div id="varsFields" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+        <div class="mt-4">
+          <div class="text-xs text-slate-600 mb-1">Vista previa</div>
+          <pre id="varsPreview" class="whitespace-pre-wrap bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm font-mono"></pre>
+        </div>
+      </div>
+      <div class="p-3 border-t border-slate-200 flex items-center gap-2 justify-end">
+        <button id="btnVarsCopy" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-sm hover:bg-slate-800">
+          Copiar prompt rellenado
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/** ---------------------------
+ *  Config modo lectura / edición
+ *  --------------------------- */
+const params = new URLSearchParams(location.search);
+const srcUrl = params.get("src");                 // URL a JSON remoto
+const urlData = params.get("data");               // biblioteca comprimida
+const explicitReadonly = params.get("readonly");  // "1" fuerza solo lectura
+const explicitEdit = params.get("edit");          // "1" permite edición aunque venga de share/src
+
+// Política:
+// - Si viene por enlace compartido (data) o por src, por defecto SOLO lectura.
+// - Para permitir edición en esos casos, añadir ?edit=1
+let READONLY = false;
+if (explicitReadonly === "1") READONLY = true;
+else if ((urlData || srcUrl) && explicitEdit !== "1") READONLY = true;
+
+/** ---------------------------
+ *  Datos + persistencia
+ *  --------------------------- */
+const STORAGE_KEY = "prompt_library_v2";
+let library = [];
+let selectedId = null;
+let editorMode = "new"; // "new" | "edit"
+let lastLoadedFromSrc = null;
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+}
+
+function normalizeList(csv) {
+  return csv
+    .split(",")
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function saveLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(library));
+  setStatus("Guardado");
+}
+
+function loadLocal() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { library = JSON.parse(raw); }
+    catch { library = []; }
+  }
+}
+
+function setStatus(msg) {
+  const el = document.getElementById("status");
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 1400);
+}
+
+function setModeBadge() {
+  const badge = document.getElementById("modeBadge");
+  const dot = badge.querySelector("span.inline-block");
+  const label = badge.querySelector("span:last-child");
+  if (READONLY) {
+    dot.className = "inline-block w-2 h-2 rounded-full bg-amber-500";
+    label.textContent = "Modo: solo lectura";
+  } else {
+    dot.className = "inline-block w-2 h-2 rounded-full bg-emerald-600";
+    label.textContent = "Modo: edición";
+  }
+}
+
+/** ---------------------------
+ *  Variables {VAR}
+ *  --------------------------- */
+function extractVariables(text) {
+  // {VAR} donde VAR = letras, números, guión bajo
+  const re = /\{([A-Za-z0-9_]+)\}/g;
+  const found = new Set();
+  let m;
+  while ((m = re.exec(text || "")) !== null) found.add(m[1]);
+  return Array.from(found).sort((a,b)=>a.localeCompare(b));
+}
+
+function renderWithVariables(text, values) {
+  return (text || "").replace(/\{([A-Za-z0-9_]+)\}/g, (_, v) => {
+    const val = (values[v] ?? "").trim();
+    return val ? val : `{${v}}`;
+  });
+}
+
+/** ---------------------------
+ *  Compartir por URL (solo lectura)
+ *  --------------------------- */
+function shareLink() {
+  const json = JSON.stringify(library);
+  const compressed = LZString.compressToEncodedURIComponent(json);
+  // Por defecto: solo lectura; para editar quien reciba: añadir &edit=1 manualmente
+  return `${location.origin}${location.pathname}?data=${compressed}`;
+}
+
+/** ---------------------------
+ *  Cargar desde URL ?data=
+ *  --------------------------- */
+function loadFromDataParam() {
+  if (!urlData) return false;
+  try {
+    const json = LZString.decompressFromEncodedURIComponent(urlData);
+    const parsed = JSON.parse(json);
+    if (Array.isArray(parsed)) {
+      library = sanitizeLibrary(parsed);
+      saveLocal();
+      history.replaceState({}, "", location.pathname + location.search.replace(/([?&])data=[^&]+&?/, "$1").replace(/[?&]$/, ""));
+      setStatus("Biblioteca cargada desde enlace");
+      return true;
+    }
+  } catch (e) {
+    console.warn(e);
+    setStatus("No se pudo cargar desde enlace");
+  }
+  return false;
+}
+
+/** ---------------------------
+ *  Cargar desde URL ?src=
+ *  --------------------------- */
+async function loadFromSrcParam(force=false) {
+  if (!srcUrl) return false;
+  if (!force && lastLoadedFromSrc === srcUrl && library.length) return true;
+
+  document.getElementById("btnReloadSrc").classList.remove("hidden");
+  setStatus("Cargando desde src…");
+  try {
+    const resp = await fetch(srcUrl, { cache: "no-store" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const parsed = await resp.json();
+    if (!Array.isArray(parsed)) throw new Error("El JSON debe ser un array de prompts");
+    library = sanitizeLibrary(parsed);
+    lastLoadedFromSrc = srcUrl;
+    saveLocal();
+    setStatus("Cargado desde src");
+    return true;
+  } catch (e) {
+    console.warn(e);
+    setStatus("Error cargando src");
+    alert("No se pudo cargar el JSON desde src.\n\nCausas típicas:\n- URL incorrecta\n- CORS bloqueado\n- JSON no es un array\n\nDetalle: " + e.message);
+  }
+  return false;
+}
+
+/** ---------------------------
+ *  Sanitización
+ *  --------------------------- */
+function sanitizeLibrary(arr) {
+  arr.forEach(p => {
+    if (!p.id) p.id = uid();
+    if (!p.prompt) p.prompt = "";
+    p.title = p.title || "(Sin título)";
+    p.discipline = Array.isArray(p.discipline) ? p.discipline : [];
+    p.tags = Array.isArray(p.tags) ? p.tags : [];
+    p.stage = p.stage || "";
+    p.lang = p.lang || "es";
+    p.notes = p.notes || "";
+  });
+  return arr;
+}
+
+/** ---------------------------
+ *  UI: filtros y listado
+ *  --------------------------- */
+function uniqueValues(getter) {
+  const s = new Set();
+  library.forEach(p => {
+    const v = getter(p);
+    if (Array.isArray(v)) v.forEach(x => s.add(x));
+    else if (v) s.add(v);
+  });
+  return Array.from(s).sort((a,b) => a.localeCompare(b));
+}
+
+function fillSelect(id, values, labelAll) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = "";
+  const optAll = document.createElement("option");
+  optAll.value = "";
+  optAll.textContent = labelAll;
+  sel.appendChild(optAll);
+  values.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = v;
+    sel.appendChild(o);
+  });
+}
+
+function getFilters() {
+  return {
+    q: document.getElementById("q").value.trim().toLowerCase(),
+    discipline: document.getElementById("filterDiscipline").value,
+    stage: document.getElementById("filterStage").value,
+    lang: document.getElementById("filterLang").value,
+  };
+}
+
+function matches(p, f) {
+  if (f.discipline && !(p.discipline||[]).includes(f.discipline)) return false;
+  if (f.stage && (p.stage || "") !== f.stage) return false;
+  if (f.lang && (p.lang || "") !== f.lang) return false;
+
+  if (f.q) {
+    const hay = [
+      p.title, p.stage, p.lang,
+      ...(p.discipline || []),
+      ...(p.tags || []),
+      p.prompt, p.notes
+    ].join(" ").toLowerCase();
+    if (!hay.includes(f.q)) return false;
+  }
+  return true;
+}
+
+function renderFilters() {
+  fillSelect("filterDiscipline", uniqueValues(p => p.discipline), "Todas");
+  fillSelect("filterStage", uniqueValues(p => p.stage), "Todas");
+  fillSelect("filterLang", uniqueValues(p => p.lang), "Todos");
+}
+
+function escapeHtml(s) {
+  return (s ?? "").replace(/[&<>"']/g, m => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[m]));
+}
+
+function renderList() {
+  const f = getFilters();
+  const items = library.filter(p => matches(p, f));
+  document.getElementById("count").textContent = `${items.length} / ${library.length}`;
+
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "p-4 text-sm text-slate-600";
+    empty.textContent = "No hay resultados. Importa un JSON o crea un prompt nuevo (si no estás en solo lectura).";
+    list.appendChild(empty);
+    return;
+  }
+
+  items
+    .sort((a,b) => (a.title||"").localeCompare(b.title||""))
+    .forEach(p => {
+      const row = document.createElement("button");
+      row.className = "w-full text-left p-3 hover:bg-slate-50 focus:outline-none";
+      row.onclick = () => selectPrompt(p.id);
+
+      const tags = (p.tags || []).slice(0, 3).map(t => `
+        <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs">${escapeHtml(t)}</span>
+      `).join(" ");
+
+      row.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-medium">${escapeHtml(p.title || "(Sin título)")}</div>
+            <div class="text-xs text-slate-600 mt-1">
+              ${(p.discipline || []).join(" · ")}${(p.stage ? " · " + escapeHtml(p.stage) : "")}
+            </div>
+          </div>
+          <div class="text-xs text-slate-500">${escapeHtml(p.lang || "")}</div>
+        </div>
+        <div class="mt-2 flex flex-wrap gap-1">${tags}</div>
+      `;
+
+      if (p.id === selectedId) row.classList.add("bg-slate-100");
+      list.appendChild(row);
+    });
+}
+
+/** ---------------------------
+ *  Detalle + acciones
+ *  --------------------------- */
+function getSelected() {
+  return library.find(p => p.id === selectedId) || null;
+}
+
+function setButtonsEnabled(enabled) {
+  const base = ["btnCopy","btnCopyMeta","btnFillVars"];
+  base.forEach(id => {
+    const el = document.getElementById(id);
+    el.disabled = !enabled;
+    el.classList.toggle("opacity-50", !enabled);
+    el.classList.toggle("cursor-not-allowed", !enabled);
+  });
+
+  const editBtns = ["btnEdit","btnDelete","btnNew","btnImport","btnReset"];
+  editBtns.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const can = !READONLY && (id === "btnNew" || id === "btnImport" || id === "btnReset" || enabled);
+    el.disabled = !can;
+    el.classList.toggle("opacity-50", !can);
+    el.classList.toggle("cursor-not-allowed", !can);
+  });
+
+  // Export siempre permitido
+  const exp = document.getElementById("btnExport");
+  exp.disabled = false;
+  exp.classList.remove("opacity-50","cursor-not-allowed");
+}
+
+function selectPrompt(id) {
+  selectedId = id;
+  renderList();
+  renderDetail();
+}
+
+function renderDetail() {
+  const d = document.getElementById("detail");
+  const p = getSelected();
+  if (!p) {
+    d.innerHTML = `<p class="text-slate-600 text-sm">Selecciona un prompt en la lista para verlo aquí.</p>`;
+    setButtonsEnabled(false);
+    return;
+  }
+
+  const vars = extractVariables(p.prompt || "");
+  setButtonsEnabled(true);
+  // btnFillVars solo habilitado si hay variables
+  const btnFill = document.getElementById("btnFillVars");
+  btnFill.disabled = vars.length === 0;
+  btnFill.classList.toggle("opacity-50", vars.length === 0);
+  btnFill.classList.toggle("cursor-not-allowed", vars.length === 0);
+
+  const meta = `
+    <div class="flex flex-wrap gap-2 text-xs text-slate-600">
+      ${(p.discipline||[]).map(x => `<span class="px-2 py-1 rounded-lg bg-slate-100">${escapeHtml(x)}</span>`).join("")}
+      ${p.stage ? `<span class="px-2 py-1 rounded-lg bg-slate-100">${escapeHtml(p.stage)}</span>` : ""}
+      ${p.lang ? `<span class="px-2 py-1 rounded-lg bg-slate-100">${escapeHtml(p.lang)}</span>` : ""}
+      ${READONLY ? `<span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">solo lectura</span>` : ""}
+    </div>
+  `;
+
+  const tags = (p.tags||[]).map(t => `<span class="px-2 py-1 rounded-lg bg-slate-100 text-xs">${escapeHtml(t)}</span>`).join(" ");
+
+  const varsChip = vars.length ? `
+    <div class="mt-2 text-xs text-slate-600">
+      Variables detectadas:
+      ${vars.map(v => `<code class="px-1 rounded bg-slate-100">{${escapeHtml(v)}}</code>`).join(" ")}
+    </div>` : "";
+
+  d.innerHTML = `
+    <div class="space-y-4">
+      <div>
+        <h2 class="text-xl font-semibold">${escapeHtml(p.title || "(Sin título)")}</h2>
+        <div class="mt-2">${meta}</div>
+        <div class="mt-2 flex flex-wrap gap-1">${tags}</div>
+        ${varsChip}
+      </div>
+
+      <div>
+        <div class="text-xs text-slate-600 mb-1">Prompt</div>
+        <pre class="whitespace-pre-wrap bg-slate-50 border border-slate-200 rounded-2xl p-3 text-sm font-mono">${escapeHtml(p.prompt || "")}</pre>
+      </div>
+
+      ${p.notes ? `
+      <div>
+        <div class="text-xs text-slate-600 mb-1">Notas / verificación</div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 text-sm">${escapeHtml(p.notes)}</div>
+      </div>` : ""}
+
+      <div class="text-xs text-slate-500">
+        ID: ${escapeHtml(p.id)}
+      </div>
+    </div>
+  `;
+}
+
+async function copyText(text) {
+  await navigator.clipboard.writeText(text);
+  setStatus("Copiado");
+}
+
+function copySelected(withMeta=false) {
+  const p = getSelected();
+  if (!p) return;
+
+  if (!withMeta) return copyText(p.prompt || "");
+
+  const meta = [
+    `Título: ${p.title || ""}`,
+    `Disciplina: ${(p.discipline||[]).join(", ")}`,
+    `Fase: ${p.stage || ""}`,
+    `Idioma: ${p.lang || ""}`,
+    `Tags: ${(p.tags||[]).join(", ")}`,
+    `---`,
+    p.prompt || ""
+  ].join("\n");
+
+  return copyText(meta);
+}
+
+/** ---------------------------
+ *  Modal editor
+ *  --------------------------- */
+function openModal(mode) {
+  if (READONLY) return;
+  editorMode = mode;
+  const modal = document.getElementById("modal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+
+  const isEdit = mode === "edit";
+  document.getElementById("modalTitle").textContent = isEdit ? "Editar prompt" : "Nuevo prompt";
+
+  const p = isEdit ? getSelected() : null;
+
+  document.getElementById("fTitle").value = p?.title || "";
+  document.getElementById("fDiscipline").value = (p?.discipline || []).join(", ");
+  document.getElementById("fStage").value = p?.stage || "";
+  document.getElementById("fLang").value = p?.lang || "es";
+  document.getElementById("fTags").value = (p?.tags || []).join(", ");
+  document.getElementById("fPrompt").value = p?.prompt || "";
+  document.getElementById("fNotes").value = p?.notes || "";
+
+  updateVarsDetected();
+}
+
+function closeModal() {
+  const modal = document.getElementById("modal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+function updateVarsDetected() {
+  const text = document.getElementById("fPrompt").value || "";
+  const vars = extractVariables(text);
+  const el = document.getElementById("varsDetected");
+  if (!vars.length) {
+    el.textContent = "Variables: ninguna detectada.";
+  } else {
+    el.innerHTML = `Variables detectadas: ${vars.map(v => `<code class="px-1 rounded bg-slate-100">{${escapeHtml(v)}}</code>`).join(" ")}`;
+  }
+}
+
+function upsertPrompt() {
+  if (READONLY) return;
+
+  const title = document.getElementById("fTitle").value.trim();
+  const discipline = normalizeList(document.getElementById("fDiscipline").value);
+  const stage = document.getElementById("fStage").value.trim();
+  const lang = document.getElementById("fLang").value;
+  const tags = normalizeList(document.getElementById("fTags").value);
+  const prompt = document.getElementById("fPrompt").value;
+  const notes = document.getElementById("fNotes").value.trim();
+
+  if (!prompt.trim()) {
+    alert("El campo Prompt no puede estar vacío.");
+    return;
+  }
+
+  if (editorMode === "new") {
+    const p = { id: uid(), title: title || "(Sin título)", discipline, stage, lang, tags, prompt, notes };
+    library.push(p);
+    selectedId = p.id;
+  } else {
+    const p = getSelected();
+    if (!p) return;
+    p.title = title || "(Sin título)";
+    p.discipline = discipline;
+    p.stage = stage;
+    p.lang = lang;
+    p.tags = tags;
+    p.prompt = prompt;
+    p.notes = notes;
+  }
+
+  saveLocal();
+  renderFilters();
+  renderList();
+  renderDetail();
+  closeModal();
+}
+
+function deleteSelected() {
+  if (READONLY) return;
+  const p = getSelected();
+  if (!p) return;
+  if (!confirm(`¿Borrar "${p.title}"?`)) return;
+  library = library.filter(x => x.id !== p.id);
+  selectedId = null;
+  saveLocal();
+  renderFilters();
+  renderList();
+  renderDetail();
+}
+
+/** ---------------------------
+ *  Modal variables
+ *  --------------------------- */
+let varsState = {}; // { VAR: value }
+
+function openVarsModal() {
+  const p = getSelected();
+  if (!p) return;
+  const vars = extractVariables(p.prompt || "");
+  if (!vars.length) return;
+
+  varsState = {};
+  const container = document.getElementById("varsFields");
+  container.innerHTML = "";
+
+  vars.forEach(v => {
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = `
+      <label class="text-xs text-slate-600">{${escapeHtml(v)}}</label>
+      <input data-var="${escapeHtml(v)}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-200 bg-white" placeholder="Valor para ${v}" />
+    `;
+    container.appendChild(wrapper);
+  });
+
+  // Preview inicial
+  updateVarsPreview();
+
+  const modal = document.getElementById("varsModal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+
+  container.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      varsState[inp.dataset.var] = inp.value;
+      updateVarsPreview();
+    });
+  });
+}
+
+function closeVarsModal() {
+  const modal = document.getElementById("varsModal");
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+function updateVarsPreview() {
+  const p = getSelected();
+  if (!p) return;
+  const preview = renderWithVariables(p.prompt || "", varsState);
+  document.getElementById("varsPreview").textContent = preview;
+}
+
+function copyVarsPrompt() {
+  const p = getSelected();
+  if (!p) return;
+  const finalText = renderWithVariables(p.prompt || "", varsState);
+  copyText(finalText);
+}
+
+/** ---------------------------
+ *  Import / Export
+ *  --------------------------- */
+function exportJson() {
+  const blob = new Blob([JSON.stringify(library, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "prompt-library.json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importJsonFromFile(file) {
+  if (READONLY) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!Array.isArray(parsed)) throw new Error("JSON debe ser un array de prompts");
+      library = sanitizeLibrary(parsed);
+      selectedId = null;
+      saveLocal();
+      renderFilters();
+      renderList();
+      renderDetail();
+      setStatus("Importado");
+    } catch (e) {
+      alert("Error al importar JSON: " + e.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/** ---------------------------
+ *  Eventos
+ *  --------------------------- */
+document.getElementById("q").addEventListener("input", renderList);
+document.getElementById("filterDiscipline").addEventListener("change", renderList);
+document.getElementById("filterStage").addEventListener("change", renderList);
+document.getElementById("filterLang").addEventListener("change", renderList);
+
+document.getElementById("btnNew").onclick = () => openModal("new");
+document.getElementById("btnEdit").onclick = () => openModal("edit");
+document.getElementById("btnClose").onclick = closeModal;
+document.getElementById("btnCancel").onclick = closeModal;
+document.getElementById("btnSave").onclick = upsertPrompt;
+
+document.getElementById("fPrompt").addEventListener("input", updateVarsDetected);
+
+document.getElementById("btnCopy").onclick = () => copySelected(false);
+document.getElementById("btnCopyMeta").onclick = () => copySelected(true);
+document.getElementById("btnDelete").onclick = deleteSelected;
+
+document.getElementById("btnFillVars").onclick = openVarsModal;
+document.getElementById("btnVarsClose").onclick = closeVarsModal;
+document.getElementById("btnVarsCopy").onclick = copyVarsPrompt;
+
+document.getElementById("btnExport").onclick = exportJson;
+
+document.getElementById("btnImport").onclick = () => {
+  if (READONLY) return;
+  document.getElementById("fileInput").click();
+};
+document.getElementById("fileInput").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (file) importJsonFromFile(file);
+  e.target.value = "";
+});
+
+document.getElementById("btnReset").onclick = () => {
+  if (READONLY) return;
+  if (!confirm("Esto borrará la biblioteca guardada localmente en este navegador. ¿Continuar?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  library = [];
+  selectedId = null;
+  renderFilters();
+  renderList();
+  renderDetail();
+  setStatus("Reset");
+};
+
+document.getElementById("btnReloadSrc").onclick = async () => {
+  await loadFromSrcParam(true);
+  renderFilters();
+  renderList();
+  renderDetail();
+};
+
+document.getElementById("btnShare").onclick = async () => {
+  const url = shareLink();
+  await copyText(url);
+  alert(
+    "Enlace copiado al portapapeles (modo solo lectura).\n\n" +
+    "Para permitir edición a quien lo reciba, añade '&edit=1' a la URL.\n" +
+    "Nota: si la biblioteca es muy grande, mejor usa '?src=URL_DEL_JSON'."
+  );
+};
+
+/** ---------------------------
+ *  Inicio
+ *  --------------------------- */
+setModeBadge();
+loadLocal();
+
+// 1) si hay ?data=, carga esa biblioteca
+const loadedFromData = loadFromDataParam();
+
+// 2) si hay ?src=, intenta cargar desde src (prioriza src sobre data si ambos)
+(async function init() {
+  if (srcUrl) {
+    await loadFromSrcParam(false);
+  }
+
+  // Si sigue vacía, carga ejemplos mínimos (puedes borrarlos)
+  if (library.length === 0) {
+    library = sanitizeLibrary([
+      {
+        title: "Extracción metodológica de estudios",
+        discipline: ["Educación", "Logopedia"],
+        stage: "Revisión de literatura",
+        lang: "es",
+        tags: ["extracción", "tabla", "método"],
+        prompt:
+`Actúa como especialista en metodología de investigación.
+
+Extrae del estudio:
+- objetivo
+- diseño metodológico
+- características de la muestra
+- variables
+- instrumentos o tareas
+- resultados principales
+- limitaciones
+
+No infieras información no explícita.
+Si un dato no aparece, indica “no especificado”.
+Presenta la información en una tabla.`,
+        notes: "Verificar siempre resultados estadísticos y tablas en el PDF original."
+      },
+      {
+        title: "Prompt con variables (plantilla)",
+        discipline: ["Ciencias de la salud", "Ciencias sociales"],
+        stage: "Diseño / documentación",
+        lang: "es",
+        tags: ["plantilla", "variables"],
+        prompt:
+`Rol: Actúa como apoyo metodológico para investigación en el ámbito de {DISCIPLINA}.
+
+Tarea: Define “{CONCEPTO}” aplicada a investigación en 5–7 líneas y añade 3 riesgos típicos si se usa sin verificación.
+
+Formato: 1 párrafo + lista numerada de 3 riesgos (1 línea cada riesgo).
+Restricciones: Si algo no se puede asegurar, indícalo explícitamente.`,
+        notes: "Útil para docencia: permite rellenar disciplina y concepto en un clic."
+      }
+    ]);
+    saveLocal();
+  }
+
+  renderFilters();
+  renderList();
+  renderDetail();
+
+  // Ajuste botones según modo
+  setButtonsEnabled(!!getSelected());
+})();
+</script>
+</body>
+</html>
